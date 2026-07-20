@@ -78,7 +78,7 @@ def is_extension_node(node):
 
 
 def is_branch_node(node):
-    return len(node) == 17
+    pass
 
 
 def decode_node(encoded_node_or_hash):
@@ -126,7 +126,6 @@ def key_starts_with(full_key, partial_key):
         return all(left == right for left, right in zip(full_key, partial_key))
 
 
-# Binary Trie node utils
 def parse_node(node):
     """
     Input: a serialized node
@@ -138,17 +137,14 @@ def parse_node(node):
             raise InvalidNode(
                 "Invalid branch node, both child node should be 32 bytes long each"
             )
-        # Output: node type, left child, right child
         return BRANCH_TYPE, node[1:33], node[33:]
     elif node[0] == KV_TYPE:
         if len(node) <= 33:
             raise InvalidNode("Invalid kv node, short of key path or child node hash")
-        # Output: node type, keypath: child
         return KV_TYPE, decode_to_bin_keypath(node[1:-32]), node[-32:]
     elif node[0] == LEAF_TYPE:
         if len(node) == 1:
             raise InvalidNode("Invalid leaf node, can not contain empty value")
-        # Output: node type, None, value
         return LEAF_TYPE, None, node[1:]
     else:
         raise InvalidNode("Unable to parse node")
@@ -221,7 +217,6 @@ def annotate_node(node_body: RawHexaryNode) -> HexaryTrieNode:
             node_type=NodeType(node_type),
         )
     elif node_type == NODE_TYPE_BLANK:
-        # empty trie
         return HexaryTrieNode(
             sub_segments=(),
             value=b"",

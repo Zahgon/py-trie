@@ -22,22 +22,11 @@ from trie.constants import (
     NODE_TYPE_LEAF,
 )
 
-# The RLP-decoded node is either blank, or a list, full of bytes or recursive nodes
-# Recursive definitions don't seem supported at the moment, follow:
-#   https://github.com/python/mypy/issues/731
-# Another option is to manually declare a few levels of the type. It should be possible
-#   to determine the maximum number of embeds with single-nibble keys and single byte
-#   values.
 RawHexaryNode = Union[
-    # Blank node
     Literal[b""],
-    # Leaf or extension node are length 2
-    # Branch node is length 17
     List[
         Union[
-            # keys, hashes to next nodes, and values
             bytes,
-            # embedded subnodes
             "RawHexaryNode",
         ]
     ],
@@ -66,15 +55,12 @@ class Nibble(enum.IntEnum):
         return hex(self.value)
 
 
-# A user-input value, where each element will be validated as a Nibble instead of int
 NibblesInput = Sequence[int]
 
 
 class Nibbles(Tuple[Nibble, ...]):
     def __new__(cls, nibbles: NibblesInput) -> "Nibbles":
         if type(nibbles) is Nibbles:
-            # instanceof thinks that a Tuple[Nibble, ...] *is* a Nibbles, so we use
-            #   a stricter type check here
             return nibbles  # type: ignore  # mypy doesn't recognize that this is now a Nibbles # noqa: E501
         elif not is_list_like(nibbles):
             raise TypeError(f"Must pass in a tuple of nibbles, but got {nibbles!r}")
@@ -87,12 +73,7 @@ class Nibbles(Tuple[Nibble, ...]):
         return Nibbles(super().__add__(other))
 
     def _repr_pretty_(self, p, cycle: bool) -> None:
-        # Weird, ipython seems to drop the trailing comma in the pretty repr
-        # they do. Fixing...
-        if cycle:
-            p.text("(...)")
-        else:
-            p.text(super().__repr__())
+        pass
 
 
 class NodeType(enum.IntEnum):
@@ -103,9 +84,6 @@ class NodeType(enum.IntEnum):
 
 
 class HexaryTrieNode(NamedTuple):
-    """
-    Public API for a node of a trie, it is pre-processed a bit for simplicity.
-    """
 
     sub_segments: Tuple[Nibbles, ...]
     """
@@ -149,10 +127,6 @@ T = TypeVar("T")
 
 
 class GenericSortedSet(Protocol[T]):
-    """
-    A protocol definining the minimal subset of features used from
-    sortedcontainers.SortedSet. Feel free to add more as needed.
-    """
 
     def __contains__(self, search_value: T) -> bool:
         ...

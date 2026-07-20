@@ -28,7 +28,6 @@ from trie.utils.nodes import (
 
 
 class NodeIterator:
-    """Iterate over all nodes of a trie, ensuring its consistency."""
 
     def __init__(self, trie: HexaryTrie) -> None:
         self._trie = trie
@@ -75,43 +74,29 @@ class NodeIterator:
         """
         for next_segment in node.sub_segments:
             if key[: len(next_segment)] > next_segment:
-                # This segment is to the left of the key, keep looking...
                 continue
             else:
-                # Either: found the exact match, or the next result to the right
-                # Either way, we'll want to take a look
                 next_node = self._trie.traverse_from(node, next_segment)
 
                 common, key_remaining, segment_remaining = consume_common_prefix(
                     key, next_segment
                 )
                 if len(segment_remaining) == 0:
-                    # Found a perfect match! Keep looking for keys to the
-                    # right of the target
                     next_key = self._get_key_after(
                         next_node,
                         key_remaining,
                         traversed + next_segment,
                     )
                     if next_key is None:
-                        # Could not find a key to the right in any sub-node.
-                        # In other words, *only* the target key is in this sub-trie
-                        # So keep looking to the right...
                         continue
                     else:
-                        # We successfully found a key to the right in a subtree,
-                        # return it up
                         return next_key
                 else:
-                    # Found no exact match, and are now looking for
-                    # the next possible key
                     return self._get_next_key(next_node, traversed + next_segment)
 
         if node.suffix > key:
-            # This leaf node is to the right of the target key
             return traversed + node.suffix
         else:
-            # Nothing found in any sub-segments
             return None
 
     def _get_next_key(
@@ -126,18 +111,10 @@ class NodeIterator:
         :return: the complete key that is the furthest left within `node`
         """
         if node.value:
-            # This is either a leaf node, or a branch node with a value.
-            # The value in a branch node comes before all the child values
             return traversed + node.suffix
         elif len(node.sub_segments) == 0:
-            # Only leaves should have 0 sub-segments, and should have a value.
-            # There shouldn't be any way to navigate to a blank node, as long as
-            # the trie hasn't changed during iteration. If it has... I guess
-            # return None here.
             return None
         else:
-            # This is a branch node with no value, or an extension node.
-            # Either way, take the left-most child and repeat the search within it
             next_segment = node.sub_segments[0]
             next_node = self._trie.traverse_from(node, next_segment)
             return self._get_next_key(next_node, traversed + next_segment)
@@ -160,12 +137,7 @@ class NodeIterator:
                 yield nibbles_to_bytes(full_key), node.value
 
     def values(self) -> Iterable[bytes]:
-        """
-        Iterate over all stored values from left to right.
-        """
-        for _, node in self.nodes():
-            if node.value:
-                yield node.value
+        pass
 
     def nodes(self) -> Iterable[Tuple[Nibbles, HexaryTrieNode]]:
         """
@@ -177,10 +149,8 @@ class NodeIterator:
 
         while True:
             try:
-                # Always get the furthest left unexplored value
                 nearest_prefix = next_fog.nearest_right(())
             except PerfectVisibility:
-                # No more unexplored nodes
                 return
 
             try:

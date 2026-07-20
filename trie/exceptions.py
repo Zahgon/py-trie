@@ -50,13 +50,6 @@ class SyncRequestAlreadyProcessed(Exception):
 
 
 class MissingTrieNode(Exception):
-    """
-    Raised when a node of the trie is not available in the database,
-    in the current state root.
-
-    This may happen when trying to read out the value of a key, or when simply
-    traversing the trie.
-    """
 
     def __init__(
         self,
@@ -103,37 +96,22 @@ class MissingTrieNode(Exception):
 
     @property
     def missing_node_hash(self) -> HexBytes:
-        return self.args[0]
+        pass
 
     @property
     def root_hash(self) -> HexBytes:
-        return self.args[1]
+        pass
 
     @property
     def requested_key(self) -> HexBytes:
-        return self.args[2]
+        pass
 
     @property
     def prefix(self) -> Optional[Nibbles]:
-        """
-        The tuple of nibbles that navigate to the missing node. For example, a missing
-        root would have a prefix of (), and a missing left-most child of the
-        root would have a prefix of (0, ).
-        """
-        return self.args[3]
+        pass
 
 
 class MissingTraversalNode(Exception):
-    """
-    Raised when a node of the trie is not available in the database,
-    during HexaryTrie.traverse() or .traverse_from().
-
-    This is triggered in the same situation as MissingTrieNode, but with less
-    information available, because traversal can start from the middle of a trie.
-        - traverse_from() ignore's the trie's root, so the root hash is unknown
-        - the requested_key and prefix are unavailable because only the suffix of
-          the key is known
-    """
 
     def __init__(
         self, missing_node_hash: Hash32, nibbles_traversed: NibblesInput, *args
@@ -159,21 +137,14 @@ class MissingTraversalNode(Exception):
 
     @property
     def missing_node_hash(self) -> HexBytes:
-        return self.args[0]
+        pass
 
     @property
     def nibbles_traversed(self) -> Nibbles:
-        """
-        Nibbles traversed down from the starting node to the missing node.
-        """
-        return self.args[1]
+        pass
 
 
 class TraversedPartialPath(Exception):
-    """
-    Raised when a traversal key ends in the middle of a partial path. It might be in
-    an extension node or a leaf node.
-    """
 
     def __init__(
         self,
@@ -204,111 +175,27 @@ class TraversedPartialPath(Exception):
 
     @property
     def nibbles_traversed(self) -> Nibbles:
-        """
-        The nibbles traversed until the attached node, which could not be traversed into
-        """
-        return self.args[0]
+        pass
 
     @property
     def node(self) -> HexaryTrieNode:
-        """
-        The node which could not be traversed into. This is any leaf, or an extension
-        node where traversal went part-way into the path. It must not be a branch node.
-        """
-        return self.args[1]
+        pass
 
     @property
     def untraversed_tail(self) -> Nibbles:
-        """
-        The nibbles that only reached partially into the extension or leaf node.
-        """
-        return self.args[2]
+        pass
 
     @property
     def simulated_node(self) -> HexaryTrieNode:
-        """
-        For the purposes of walking a trie, we might only be interested in the
-        sub_segments, suffix, etc, of the node -- but assuming we actually had a node
-        immediately at the requested prefix. This returns a node simulated as if that
-        were true.
-
-        See the trie walk tests for an example of how this is used.
-        """
-        return self._simulated_node
+        pass
 
     def _make_simulated_node(self) -> HexaryTrieNode:
-        from trie.utils.nodes import (
-            compute_extension_key,
-            compute_leaf_key,
-            key_starts_with,
-        )
-
-        actual_node = self.node
-        key_tail = self.untraversed_tail
-        actual_sub_segments = actual_node.sub_segments
-
-        if len(key_tail) == 0:
-            raise ValueError(
-                "Can only raise a TraversedPartialPath when some series "
-                "of nibbles was untraversed"
-            )
-
-        if len(actual_sub_segments) == 0:
-            if not key_starts_with(actual_node.suffix, key_tail):
-                raise ValidationError(
-                    f"Internal traverse bug: {actual_node.suffix} "
-                    f"does not start with {key_tail}"
-                )
-            else:
-                trimmed_suffix = Nibbles(actual_node.suffix[len(key_tail) :])
-
-            return HexaryTrieNode(
-                (),
-                actual_node.value,
-                trimmed_suffix,
-                [compute_leaf_key(trimmed_suffix), actual_node.raw[1]],
-                NodeType(NODE_TYPE_LEAF),
-            )
-        elif len(actual_sub_segments) == 1:
-            extension = actual_sub_segments[0]
-            if not key_starts_with(extension, key_tail):
-                raise ValidationError(
-                    f"Internal traverse bug: extension {extension} does not start "
-                    f"with {key_tail}"
-                )
-            elif len(key_tail) == len(extension):
-                raise ValidationError(
-                    f"Internal traverse bug: {key_tail} should not equal {extension}"
-                )
-            else:
-                trimmed_extension = Nibbles(extension[len(key_tail) :])
-
-            return HexaryTrieNode(
-                (trimmed_extension,),
-                actual_node.value,
-                actual_node.suffix,
-                [compute_extension_key(trimmed_extension), actual_node.raw[1]],
-                NodeType(NODE_TYPE_EXTENSION),
-            )
-        else:
-            raise ValidationError(
-                f"Can only partially traverse into leaf or extension, got {actual_node}"
-            )
+        pass
 
 
 class PerfectVisibility(Exception):
-    """
-    Raised when calling :class:`trie.fog.HexaryTrieFog` methods that look for unknown
-    prefixes, like :meth:`~trie.fog.HexaryTrieFog.nearest_unknown`, and there are no
-    unknown parts of the trie. (in other words the fog reports
-    :meth:`~trie.fog.HexaryTrieFog.is_complete` as True.
-    """
+    pass
 
 
 class FullDirectionalVisibility(Exception):
-    """
-    Raised when calling :meth:`trie.fog.HexaryTrieFog.nearest_right`, and there are no
-    unknown prefixes *in that direction* of the trie. (The fog may not report
-    :meth:`~trie.fog.HexaryTrieFog.is_complete` as True, because more may be
-    available to the left).
-    """
+    pass

@@ -73,26 +73,16 @@ WrappedFunc = TypeVar("WrappedFunc", bound=Callable[..., None])
 
 
 class _PartialTraversal(Exception):
-    """
-    Tried to navigate part-way into an extension node, when traversing a trie.
-
-    An internal exception that should never escape the Trie.
-    """
+    pass
 
 
 def prune_pending(fn: WrappedFunc) -> WrappedFunc:
-    @functools.wraps(fn)
-    def wrapped(trie_self, *args) -> None:
-        with trie_self._prune_on_success():
-            fn(trie_self, *args)
-
-    return cast(WrappedFunc, wrapped)
+    pass
 
 
 class HexaryTrie:
     __slots__ = ("db", "root_hash", "is_pruning", "_ref_count", "_pending_prune_keys")
 
-    # Shortcuts
     BLANK_NODE_HASH = BLANK_NODE_HASH
     BLANK_NODE = BLANK_NODE
 
@@ -154,14 +144,9 @@ class HexaryTrie:
             if remaining_key == extract_key(node):
                 return node[1]
             else:
-                # Any remaining key that isn't an exact match for the leaf node must
-                #   be pointing to a value that doesn't exist.
                 return BLANK_NODE
         elif node_type == NODE_TYPE_EXTENSION:
             if len(remaining_key) > 0:
-                # Any remaining key should have traversed down into the extension's
-                # child. (or returned a blank node if the key didn't
-                # match the extension)
                 raise ValidationError(
                     "Traverse should never return an extension node "
                     "with remaining key, "
@@ -171,9 +156,6 @@ class HexaryTrie:
                 return BLANK_NODE
         elif node_type == NODE_TYPE_BRANCH:
             if len(remaining_key) > 0:
-                # Any remaining key should have traversed down into the branch's child,
-                # even if the branch had an empty child, which would then return
-                # a BLANK_NODE.
                 raise ValidationError(
                     "Traverse should never return a non-empty branch "
                     "node with remaining key, "
@@ -270,8 +252,6 @@ class HexaryTrie:
                 if key_starts_with(leaf_key, remaining_key):
                     return node, remaining_key
                 else:
-                    # The trie key and leaf node key branch away from each other, so
-                    # there is no node at the specified key.
                     return BLANK_NODE, ()  # type: ignore # mypy thinks BLANK_NODE != b'' # noqa: E501
             elif node_type == NODE_TYPE_EXTENSION:
                 try:
@@ -279,7 +259,6 @@ class HexaryTrie:
                         node, remaining_key
                     )
                 except _PartialTraversal:
-                    # could only descend part-way into an extension node
                     return node, remaining_key
             elif node_type == NODE_TYPE_BRANCH:
                 next_node_pointer = node[remaining_key[0]]
@@ -294,7 +273,6 @@ class HexaryTrie:
 
                 raise MissingTraversalNode(exc.args[0], used_key)
 
-        # navigated down the full key
         return node, Nibbles(())
 
     def _traverse_extension(self, node, trie_key):
@@ -310,42 +288,20 @@ class HexaryTrie:
         )
 
         if len(current_key_remainder) == 0:
-            # The full extension node's key was consumed
             return node[1], trie_key_remainder
         elif len(trie_key_remainder) == 0:
-            # The trie key was consumed before reaching the end of the
-            # extension node's key
             raise _PartialTraversal
         else:
-            # The trie key and extension node key branch away from each other, so there
-            # is no node at the specified key.
             return BLANK_NODE, ()
 
     def _raise_missing_node(self, exception, key):
-        # Indicate more information about which key was requested, which node was
-        # missing, etc
         raise MissingTrieNode(
             exception.args[0], self.root_hash, key, prefix=None
         ) from exception
 
     @prune_pending
     def set(self, key, value):
-        validate_is_bytes(key)
-        validate_is_bytes(value)
-
-        trie_key = bytes_to_nibbles(key)
-
-        try:
-            root_node = self.get_node(self.root_hash)
-
-            if value == b"":
-                new_node = self._delete(root_node, trie_key)
-            else:
-                new_node = self._set(root_node, trie_key, value)
-        except KeyError as exc:
-            self._raise_missing_node(exc, key)
-
-        self._set_root_node(new_node)
+        pass
 
     def _set(self, node, trie_key, value):
         node_type = get_node_type(node)
@@ -365,9 +321,7 @@ class HexaryTrie:
             raise Exception("Invariant: This shouldn't ever happen")
 
     def exists(self, key):
-        validate_is_bytes(key)
-
-        return self.get(key) != BLANK_NODE
+        pass
 
     @prune_pending
     def delete(self, key):
@@ -390,7 +344,6 @@ class HexaryTrie:
         self._prune_node(node)
 
         if node_type == NODE_TYPE_BLANK:
-            # ignore attempt to delete key from empty node
             return BLANK_NODE
         elif node_type in {NODE_TYPE_LEAF, NODE_TYPE_EXTENSION}:
             return self._delete_kv_node(node, trie_key)
@@ -401,97 +354,26 @@ class HexaryTrie:
 
     @property
     def ref_count(self):
-        if self._ref_count is None:
-            raise Exception("Trie does not track node usage unless pruning is enabled")
-        else:
-            return self._ref_count
+        pass
 
-    #
-    # Trie Proofs
-    #
     @classmethod
     def get_from_proof(cls, root_hash, key, proof):
-        trie = cls({})
-
-        for node in proof:
-            trie._set_raw_node(node)
-
-        with trie.at_root(root_hash) as proven_snapshot:
-            try:
-                return proven_snapshot.get(key)
-            except MissingTrieNode as e:
-                raise BadTrieProof(
-                    f"Missing proof node with hash {e.missing_node_hash}"
-                )
+        pass
 
     def get_proof(self, key):
-        validate_is_bytes(key)
-
-        node = self.get_node(self.root_hash)
-        trie_key = bytes_to_nibbles(key)
-
-        return self._get_proof(node, trie_key)
+        pass
 
     def _get_proof(self, node, trie_key, proven_len=0, last_proof=tuple()):
-        updated_proof = last_proof + (node,)
-        unproven_key = trie_key[proven_len:]
+        pass
 
-        node_type = get_node_type(node)
-        if node_type == NODE_TYPE_BLANK:
-            return last_proof
-        elif node_type == NODE_TYPE_LEAF:
-            return updated_proof
-        elif node_type == NODE_TYPE_EXTENSION:
-            current_key = extract_key(node)
-            if key_starts_with(unproven_key, current_key):
-                next_node = self.get_node(node[1])
-                new_proven_len = proven_len + len(current_key)
-                return self._get_proof(
-                    next_node, trie_key, new_proven_len, updated_proof
-                )
-            else:
-                return updated_proof
-        elif node_type == NODE_TYPE_BRANCH:
-            if not unproven_key:
-                return updated_proof
-            next_node = self.get_node(node[unproven_key[0]])
-            new_proven_len = proven_len + 1
-            return self._get_proof(next_node, trie_key, new_proven_len, updated_proof)
-        else:
-            raise Exception("Invariant: This shouldn't ever happen")
-
-    #
-    # Convenience
-    #
     @property
     def root_node(self) -> HexaryTrieNode:
-        try:
-            raw_node = self.get_node(self.root_hash)
-        except KeyError:
-            raise MissingTraversalNode(self.root_hash, nibbles_traversed=())
-        else:
-            return annotate_node(raw_node)
+        pass
 
-    #
-    # Utils
-    #
 
     @contextlib.contextmanager
     def _prune_on_success(self):
-        if self.is_pruning:
-            if self._pending_prune_keys is None:
-                self._pending_prune_keys = defaultdict(int)
-            else:
-                raise ValidationError(
-                    "Cannot set/delete simultaneously, run them in serial"
-                )
-        try:
-            yield
-            if self.is_pruning:
-                self._complete_pruning()
-        finally:
-            # Reset for next set/delete
-            self._pending_prune_keys = None
+        pass
 
     def _prune_node(self, node):
         """
@@ -503,62 +385,17 @@ class HexaryTrie:
                 self._pending_prune_keys[prune_key] += 1
 
     def _complete_pruning(self):
-        for key, number_prunes in self._pending_prune_keys.items():
-            new_count = self._ref_count[key] - number_prunes
-
-            if new_count <= 0:
-                # Ref count doesn't track keys that are already in the starting,
-                # database so ref count can go negative.
-                # Then, detect if key is in underlying:
-                #   - If so, delete it and set the refcount down to 0
-                #   - If not, raise an exception about trying to prune a node
-                #     that doesn't exist
-                try:
-                    del self.db[key]
-                except KeyError as exc:
-                    raise ValidationError(
-                        "Tried to prune key %r that doesn't exist" % key
-                    ) from exc
-                else:
-                    new_count = 0
-
-            if new_count == 0:
-                # This is an optimization, to reduce the size of the _ref_count dict
-                del self._ref_count[key]
-            else:
-                self._ref_count[key] = new_count
+        pass
 
     def regenerate_ref_count(self):
-        new_ref_count = defaultdict(int)
-
-        keys_to_count = [self.root_hash]
-        while keys_to_count:
-            key = keys_to_count.pop()
-            if key == b"" or isinstance(key, list) or key == BLANK_NODE_HASH:
-                continue
-            new_ref_count[key] += 1
-
-            node = self.get_node(key)
-            node_type = get_node_type(node)
-
-            if node_type == NODE_TYPE_BLANK:
-                continue
-            if node_type == NODE_TYPE_BRANCH:
-                keys_to_count.extend(node[:16])
-            elif node_type == NODE_TYPE_EXTENSION:
-                keys_to_count.append(node[1])
-
-        return new_ref_count
+        pass
 
     def _set_raw_node(self, raw_node):
         key, value = self._node_to_db_mapping(raw_node)
         if key == BLANK_NODE:
-            # skip saving the blank node to DB
             return BLANK_NODE_HASH
 
         if value is None:
-            # Some nodes are so small that they are not encoded during
-            # _node_to_db_mapping, so we manually encode and hash it here:
             encoded_node = encode_raw(key)
             node_hash = keccak(encoded_node)
         else:
@@ -577,17 +414,11 @@ class HexaryTrie:
         validate_is_node(root_node)
 
         if self.is_pruning:
-            # Root nodes are special: they are always hashed, which is a surprise to
-            # the rest of the pruning logic. We have to catch if the root node is
-            # small and prune it here.
             old_root_hash = self.root_hash
             if old_root_hash != BLANK_NODE_HASH:
                 try:
                     old_root_node = self.get_node(old_root_hash)
                 except KeyError:
-                    # The old root node is missing from the database, but the only
-                    #   reason we were retrieving it is to potentially prune it away.
-                    # So just ignore the pruning if the old node is already missing
                     pass
                 else:
                     prune_key, node_body = self._node_to_db_mapping(old_root_node)
@@ -612,10 +443,6 @@ class HexaryTrie:
 
     def _node_to_db_mapping(self, node):
         if self.is_pruning and isinstance(node, list):
-            # When self.is_pruning is True, we'll often prune nodes that have been
-            # inserted recently, so this hack allows us to use an LRU-cached
-            # implementation of _node_to_db_mapping(), which improves the performance of
-            # _prune_node() significantly.
             return self._cached_create_node_to_db_mapping(tuplify(node))
         else:
             return self._create_node_to_db_mapping(node)
@@ -643,8 +470,6 @@ class HexaryTrie:
             self._set_db_value(key, value)
         return key
 
-    #
-    # Node Operation Helpers
     def _normalize_branch_node(self, node):
         """
         A branch node which is left with only a single non-blank item should be
@@ -680,9 +505,6 @@ class HexaryTrie:
         else:
             raise Exception("Invariant: this code block should be unreachable")
 
-    #
-    # Node Operations
-    #
     def _delete_branch_node(self, node, trie_key):
         """
         Delete a key from inside or underneath a branch node
@@ -697,7 +519,6 @@ class HexaryTrie:
         encoded_sub_node = self._persist_node(sub_node)
 
         if encoded_sub_node == node[trie_key[0]]:
-            # If no change, (value already empty), short-circuit and skip any other work
             return node
 
         node[trie_key[0]] = encoded_sub_node
@@ -710,7 +531,6 @@ class HexaryTrie:
         current_key = extract_key(node)
 
         if not key_starts_with(trie_key, current_key):
-            # key not present?....
             return node
 
         node_type = get_node_type(node)
@@ -818,9 +638,6 @@ class HexaryTrie:
         else:
             return new_node
 
-    #
-    # Dictionary API
-    #
     def __getitem__(self, key):
         return self.get(key)
 
@@ -833,9 +650,6 @@ class HexaryTrie:
     def __contains__(self, key):
         return self.exists(key)
 
-    #
-    # Context APIs
-    #
     @contextlib.contextmanager
     def squash_changes(self):
         scratch_db = ScratchDB(self.db)
@@ -850,18 +664,13 @@ class HexaryTrie:
             try:
                 raw_root_node = memory_trie.get_node(memory_trie.root_hash)
             except KeyError:
-                # if the new root node is missing, then we shouldn't crash here
                 self.root_hash = memory_trie.root_hash
             else:
                 self.root_hash = self._set_raw_node(raw_root_node)
 
     @contextlib.contextmanager
     def at_root(self, at_root_hash):
-        if self.is_pruning:
-            raise ValidationError("Cannot use trie snapshot while pruning")
-
-        snapshot = type(self)(self.db, at_root_hash, prune=False)
-        yield snapshot
+        pass
 
     def __repr__(self) -> str:
         return (
